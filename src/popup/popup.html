@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script src="../shared/theme-init.js"></script>
+  <title>Focus Mode</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="popup">
+    <!-- Top bar: brand emblem, status pill, master toggle -->
+    <header class="header">
+      <div class="brand">
+        <img class="brand-icon" src="../../assets/icons/icon-48.png" width="30" height="30" alt="">
+        <div class="brand-text">
+          <h1 class="brand-title">Focus Mode</h1>
+          <span id="status-pill" class="status-pill" data-mode="INACTIVE">Checking…</span>
+        </div>
+      </div>
+
+      <label class="switch-wrap" title="Toggle Focus Mode">
+        <span class="sr-only">Enable Focus Mode</span>
+        <input id="master-toggle" class="toggle-input" type="checkbox" role="switch" aria-checked="true">
+      </label>
+    </header>
+
+    <!-- Hero timer & session progress card -->
+    <section class="hero-card" aria-live="polite">
+      <div class="hero-top">
+        <span id="timer-caption" class="hero-caption">Remaining focus time</span>
+        <span id="window-label" class="window-label">07:00 – 20:00</span>
+      </div>
+
+      <div id="countdown-value" class="countdown">--:--:--</div>
+
+      <div class="progress-track" role="progressbar" id="progress-bar" aria-label="Focus session progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+
+      <div class="hero-foot">
+        <span id="hero-subtext" class="hero-subtext">VLM · GRE · Road to Stanford</span>
+        <span id="progress-percent" class="progress-percent">0%</span>
+      </div>
+
+      <!-- Temporary 10-minute pause controls (shown only inside active focus hours) -->
+      <div id="pause-row" class="pause-row" hidden>
+        <button id="pause-btn" type="button" class="btn btn-secondary btn-full">
+          Pause for 10 min
+        </button>
+        <button id="resume-btn" type="button" class="btn btn-primary btn-full" hidden>
+          Resume Focus Now
+        </button>
+      </div>
+    </section>
+
+    <!-- Subtle 1-line Protected Progress strip (optional) -->
+    <div id="progress-strip" class="progress-strip" hidden>
+      <span class="progress-strip-label">Protected</span>
+      <span id="progress-strip-text" class="progress-strip-text">0 sessions · 0d streak · 0h</span>
+    </div>
+
+    <!-- Restricted websites status -->
+    <section class="card sites-card" aria-labelledby="sites-heading">
+      <div class="section-head">
+        <h2 id="sites-heading" class="section-title">Restricted Websites</h2>
+        <span id="sites-summary" class="section-meta">3 sites</span>
+      </div>
+
+      <ul id="sites-list" class="sites-list">
+        <li class="site-row" data-site="youtube">
+          <div class="site-info">
+            <span class="site-name">YouTube</span>
+            <span class="site-domains">youtube.com · youtu.be</span>
+          </div>
+          <span class="site-badge" data-state="open">Open</span>
+        </li>
+        <li class="site-row" data-site="linkedin">
+          <div class="site-info">
+            <span class="site-name">LinkedIn</span>
+            <span class="site-domains">linkedin.com · lnkd.in</span>
+          </div>
+          <span class="site-badge" data-state="open">Open</span>
+        </li>
+        <li class="site-row" data-site="amazon">
+          <div class="site-info">
+            <span class="site-name">Amazon Türkiye</span>
+            <span class="site-domains">amazon.com.tr</span>
+          </div>
+          <span class="site-badge" data-state="open">Open</span>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Collapsible schedule settings -->
+    <details id="schedule-details" class="card drawer-card">
+      <summary class="drawer-summary">
+        <span class="section-title">Focus Schedule</span>
+        <span id="schedule-summary-text" class="section-meta">Daily · 07:00–20:00</span>
+      </summary>
+
+      <form id="schedule-form" class="drawer-form" novalidate>
+        <div class="time-grid">
+          <label class="field">
+            <span class="field-label">Start</span>
+            <input id="start-time" class="text-input" type="time" required>
+          </label>
+          <label class="field">
+            <span class="field-label">End</span>
+            <input id="end-time" class="text-input" type="time" required>
+          </label>
+        </div>
+
+        <fieldset class="days-fieldset">
+          <legend class="field-label">Active Days</legend>
+          <div id="days-grid" class="days-grid"></div>
+        </fieldset>
+
+        <p id="schedule-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+
+        <button type="submit" class="btn btn-primary btn-full">Save Schedule</button>
+      </form>
+    </details>
+
+    <!-- Collapsible Personalise companion settings -->
+    <details id="personalise-details" class="card drawer-card">
+      <summary class="drawer-summary">
+        <span class="section-title">Personalise</span>
+        <span id="personalise-summary-text" class="section-meta">Abod · Balanced</span>
+      </summary>
+
+      <form id="personalise-form" class="drawer-form" novalidate>
+        <label class="field">
+          <span class="field-label">Preferred Name</span>
+          <input id="pref-name" class="text-input" type="text" maxlength="32" placeholder="Abod">
+        </label>
+
+        <div class="field">
+          <span class="field-label">Current Priorities (up to 3)</span>
+          <div class="priorities-inputs">
+            <input id="pref-priority-1" class="text-input" type="text" maxlength="48" placeholder="VLM">
+            <input id="pref-priority-2" class="text-input" type="text" maxlength="48" placeholder="GRE">
+            <input id="pref-priority-3" class="text-input" type="text" maxlength="48" placeholder="Road to Stanford">
+          </div>
+        </div>
+
+        <div class="time-grid">
+          <label class="field">
+            <span class="field-label">Companion Tone</span>
+            <select id="pref-tone" class="text-input">
+              <option value="balanced">Balanced</option>
+              <option value="warm">Warm</option>
+              <option value="direct">Direct</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Reminder Style</span>
+            <select id="pref-frequency" class="text-input">
+              <option value="adaptive">Adaptive</option>
+              <option value="calm">Calm</option>
+              <option value="minimal">Minimal</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="field-label">Blocked Page Background &amp; Emblem</span>
+          <select id="pref-scene-mode" class="text-input">
+            <option value="auto">Harvard &amp; Stanford (Auto)</option>
+            <option value="stanford">Stanford Only</option>
+            <option value="harvard">Harvard Only</option>
+            <option value="custom">Custom Background &amp; Emblem</option>
+          </select>
+        </label>
+
+        <div id="custom-visuals-box" class="custom-visuals-box" hidden>
+          <label class="field">
+            <span class="field-label">Institution / Company Name (optional)</span>
+            <input id="pref-custom-label" class="text-input" type="text" maxlength="40" placeholder="e.g. Stanford University, DeepMind, MIT">
+          </label>
+
+          <div class="upload-row">
+            <label class="btn btn-secondary upload-btn">
+              <span id="bg-upload-label">Choose Background</span>
+              <input id="pref-bg-file" class="sr-only" type="file" accept="image/*">
+            </label>
+            <label class="btn btn-secondary upload-btn">
+              <span id="emblem-upload-label">Choose Emblem</span>
+              <input id="pref-emblem-file" class="sr-only" type="file" accept="image/*">
+            </label>
+          </div>
+
+          <div class="custom-meta-row">
+            <span id="custom-visuals-status" class="custom-status">Stored locally on this device</span>
+            <button id="reset-visuals-btn" type="button" class="link-btn">Reset images</button>
+          </div>
+        </div>
+
+        <label class="inline-switch-row">
+          <span class="field-label">Show protected focus progress</span>
+          <input id="pref-show-progress" class="toggle-input toggle-sm" type="checkbox" role="switch" checked>
+        </label>
+
+        <p id="personalise-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+
+        <button type="submit" class="btn btn-primary btn-full">Save Personalisation</button>
+      </form>
+    </details>
+
+    <!-- Appearance footer -->
+    <footer class="footer">
+      <span class="footer-label">Appearance</span>
+      <div class="theme-segmented" role="group" aria-label="Appearance theme">
+        <button type="button" class="theme-option" data-theme="system" aria-pressed="true">System</button>
+        <button type="button" class="theme-option" data-theme="light" aria-pressed="false">Light</button>
+        <button type="button" class="theme-option" data-theme="dark" aria-pressed="false">Dark</button>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Deliberate confirmation dialog when disabling during active focus -->
+  <dialog id="confirm-disable-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
+    <h1 id="confirm-title" class="dialog-title">Abod, end focus protection?</h1>
+    <p id="confirm-body" class="dialog-body">
+      You are currently inside your scheduled focus session. Remember your priorities:
+      <strong>VLM · GRE · Road to Stanford</strong>.
+    </p>
+    <p class="dialog-hint">
+      Need a quick check instead? A 10-minute pause restores protection automatically.
+    </p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="cancel" class="btn btn-primary btn-full" autofocus>
+        Keep Focusing
+      </button>
+      <button type="submit" value="pause" class="btn btn-secondary btn-full">
+        Pause for 10 min Instead
+      </button>
+      <button type="submit" value="disable" class="btn btn-danger-ghost btn-full">
+        Turn Off Protection
+      </button>
+    </form>
+  </dialog>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

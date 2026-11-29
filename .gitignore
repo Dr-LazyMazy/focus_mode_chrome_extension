@@ -1,0 +1,23 @@
+# Local agent instructions (private to local workspace)
+GEMINI.md
+
+# Local-only personal university emblems (users can add any logo via Popup -> Personalise)
+assets/logos/
+
+# macOS & OS files
+.DS_Store
+Thumbs.db
+
+# Chrome generated ruleset cache (auto-created on Load unpacked)
+_metadata/
+
+# Packed extension keys & archives
+*.crx
+*.pem
+*.zip
+
+# Editor & temporary files
+.vscode/
+.idea/
+*.log
+*.tmp

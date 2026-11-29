@@ -1,0 +1,59 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "extensionPath": "/src/blocked/youtube.html"
+      }
+    },
+    "condition": {
+      "requestDomains": [
+        "youtube.com",
+        "youtu.be",
+        "youtube-nocookie.com"
+      ],
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "extensionPath": "/src/blocked/linkedin.html"
+      }
+    },
+    "condition": {
+      "requestDomains": [
+        "linkedin.com",
+        "lnkd.in"
+      ],
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 1,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "extensionPath": "/src/blocked/amazon.html"
+      }
+    },
+    "condition": {
+      "requestDomains": [
+        "amazon.com.tr"
+      ],
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  }
+]

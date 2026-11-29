@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "Focus Mode",
+  "version": "1.0.0",
+  "description": "Lightweight, privacy-first focus blocker for YouTube, LinkedIn, and Amazon Türkiye during daily study hours.",
+  "icons": {
+    "16": "assets/icons/icon-16.png",
+    "48": "assets/icons/icon-48.png",
+    "128": "assets/icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "Focus Mode",
+    "default_icon": {
+      "16": "assets/icons/icon-16.png",
+      "48": "assets/icons/icon-48.png",
+      "128": "assets/icons/icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "src/background/service-worker.js",
+    "type": "module"
+  },
+  "permissions": [
+    "declarativeNetRequestWithHostAccess",
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "*://*.youtube.com/*",
+    "*://*.youtu.be/*",
+    "*://*.youtube-nocookie.com/*",
+    "*://*.linkedin.com/*",
+    "*://*.lnkd.in/*",
+    "*://*.amazon.com.tr/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "focus_block_ruleset",
+        "enabled": false,
+        "path": "rules/block_rules.json"
+      }
+    ]
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/blocked/youtube.html",
+        "src/blocked/linkedin.html",
+        "src/blocked/amazon.html"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ]
+}

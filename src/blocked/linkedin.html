@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Focus Mode — LinkedIn</title>
+  <link rel="stylesheet" href="blocked.css">
+</head>
+<body data-site="linkedin">
+  <div class="hero-shell">
+    <img id="bg-image" class="bg-image" alt="" decoding="async" fetchpriority="high">
+    <div class="hero-scrim" aria-hidden="true"></div>
+
+    <div class="hero-layer">
+      <header class="top-bar">
+        <div id="uni-badge" class="uni-badge" data-uni="stanford">
+          <img id="uni-emblem" class="uni-emblem-img" alt="" decoding="async">
+          <span class="uni-divider" aria-hidden="true"></span>
+          <span id="uni-name" class="uni-name">Stanford University</span>
+        </div>
+
+        <div id="site-chip" class="site-chip" data-mode="ACTIVE">
+          <span class="site-dot" aria-hidden="true"></span>
+          <span id="site-chip-text">LinkedIn · Until 20:00</span>
+        </div>
+      </header>
+
+      <main class="centre-stage" aria-live="polite">
+        <h1 id="companion-lead" class="reminder-heading">Abod, remember why you started.</h1>
+        <p id="companion-sub" class="reminder-sub">Your future is being built today.</p>
+
+        <div id="timer-readout" class="hero-timer" aria-label="Remaining focus time">--:--:--</div>
+
+        <p id="priorities-line" class="priorities-line">VLM &nbsp;•&nbsp; GRE &nbsp;•&nbsp; Road to Stanford</p>
+
+        <div id="action-row" class="action-row" hidden>
+          <a id="continue-btn" class="action-btn action-btn-primary" href="https://www.linkedin.com/" hidden>
+            Continue to LinkedIn
+          </a>
+          <button id="resume-btn" type="button" class="action-btn action-btn-subtle" hidden>
+            Resume Focus
+          </button>
+        </div>
+      </main>
+
+      <div class="bottom-spacer" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <script type="module" src="blocked.js"></script>
+</body>
+</html>
