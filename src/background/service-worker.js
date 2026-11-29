@@ -11,14 +11,16 @@
 
 import {
   ALARMS,
+  CUSTOM_RULE_ID_BASE,
+  MAX_CUSTOM_SITES,
   MESSAGE_TYPES,
   MODES,
-  PAUSE_DURATION_MS,
   PROGRESS_STORAGE_KEY,
   RULESET_ID,
   SITES,
   STORAGE_KEY,
   VALID_FREQUENCIES,
+  VALID_PAUSE_MINUTES,
   VALID_SCENE_MODES,
   VALID_THEMES,
   VALID_TONES,
@@ -34,6 +36,7 @@ import {
   evaluateFocusState,
   formatClockTime,
   normaliseSettings,
+  parseCustomDomain,
   sanitisePriorities,
   validateSchedule,
 } from '../shared/schedule.js';
@@ -95,6 +98,45 @@ async function syncRuleset(shouldBlock) {
 }
 
 /**
+ * Synchronise dynamic DNR redirect rules for user-added custom websites.
+ * Only active while Focus Mode is actively blocking.
+ */
+async function syncCustomSiteRules(shouldBlock, customSites) {
+  const existing = await chrome.declarativeNetRequest.getDynamicRules();
+  const existingCustom = existing.filter((r) => r.id >= CUSTOM_RULE_ID_BASE);
+  const desiredDomains = shouldBlock ? customSites : [];
+
+  const existingDomains = existingCustom.map((r) => r.condition?.requestDomains?.[0] || '');
+  if (
+    existingDomains.length === desiredDomains.length &&
+    existingDomains.every((d, i) => d === desiredDomains[i])
+  ) {
+    return;
+  }
+
+  const removeRuleIds = existingCustom.map((r) => r.id);
+  const addRules = desiredDomains.map((domain, idx) => ({
+    id: CUSTOM_RULE_ID_BASE + idx,
+    priority: 1,
+    action: {
+      type: 'redirect',
+      redirect: {
+        extensionPath: `/src/blocked/custom.html?domain=${encodeURIComponent(domain)}`,
+      },
+    },
+    condition: {
+      requestDomains: [domain],
+      resourceTypes: ['main_frame'],
+    },
+  }));
+
+  await chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds,
+    addRules,
+  });
+}
+
+/**
  * Schedule a single one-shot alarm for the next relevant state boundary.
  */
 async function syncAlarms(state, nowMs) {
@@ -150,27 +192,41 @@ async function syncActionBadge(state) {
 
 /**
  * One-shot sweep of already-open restricted tabs using scoped host_permissions
- * (no global "tabs" permission required).
+ * (and any user-granted optional host permissions for custom sites).
  */
-async function redirectExistingRestrictedTabs() {
+async function redirectExistingRestrictedTabs(customSites = []) {
   let redirectedCount = 0;
 
-  for (const site of SITES) {
-    const blockedUrl = chrome.runtime.getURL(site.blockedPath);
+  const targets = [
+    ...SITES.map((s) => ({
+      id: s.id,
+      blockedUrl: chrome.runtime.getURL(s.blockedPath),
+      matchPatterns: s.matchPatterns,
+    })),
+    ...customSites.map((domain) => ({
+      id: domain,
+      blockedUrl: chrome.runtime.getURL(
+        `src/blocked/custom.html?domain=${encodeURIComponent(domain)}`
+      ),
+      matchPatterns: [`*://*.${domain}/*`],
+    })),
+  ];
+
+  for (const target of targets) {
     let matchingTabs = [];
 
     try {
-      matchingTabs = await chrome.tabs.query({ url: site.matchPatterns });
+      matchingTabs = await chrome.tabs.query({ url: target.matchPatterns });
     } catch (err) {
-      console.warn(`[Focus Mode] Failed to query tabs for ${site.id}:`, err);
+      console.warn(`[Focus Mode] Failed to query tabs for ${target.id}:`, err);
       continue;
     }
 
     for (const tab of matchingTabs) {
       if (typeof tab.id !== 'number') continue;
-      if (tab.url && tab.url.startsWith(blockedUrl)) continue;
+      if (tab.url && tab.url.startsWith(target.blockedUrl)) continue;
       try {
-        await chrome.tabs.update(tab.id, { url: blockedUrl });
+        await chrome.tabs.update(tab.id, { url: target.blockedUrl });
         redirectedCount += 1;
       } catch (err) {
         console.warn(`[Focus Mode] Could not redirect tab ${tab.id}:`, err);
@@ -202,6 +258,7 @@ async function reconcileState({ sweepTabsOnActivation = false, forceSweepIfActiv
   }
 
   const { wasBlocking } = await syncRuleset(state.isBlocking);
+  await syncCustomSiteRules(state.isBlocking, settings.customSites);
   await syncAlarms(state, nowMs);
   await syncActionBadge(state);
 
@@ -214,7 +271,7 @@ async function reconcileState({ sweepTabsOnActivation = false, forceSweepIfActiv
 
   let redirectedTabs = 0;
   if (state.isBlocking && (forceSweepIfActive || (sweepTabsOnActivation && !wasBlocking))) {
-    redirectedTabs = await redirectExistingRestrictedTabs();
+    redirectedTabs = await redirectExistingRestrictedTabs(settings.customSites);
   }
 
   return {
@@ -331,14 +388,59 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             break;
           }
           const current = await loadSettings();
+          const pauseMins = VALID_PAUSE_MINUTES.includes(Number(message.pauseDurationMinutes))
+            ? Number(message.pauseDurationMinutes)
+            : current.pauseDurationMinutes;
           const updated = {
             ...current,
             startTime: message.startTime.trim(),
             endTime: message.endTime.trim(),
             activeDays: validation.cleanDays,
+            pauseDurationMinutes: pauseMins,
           };
           await saveSettings(updated);
           const result = await reconcileState({ sweepTabsOnActivation: true });
+          sendResponse({ ok: true, ...result });
+          break;
+        }
+
+        case MESSAGE_TYPES.ADD_CUSTOM_SITE: {
+          const parsed = parseCustomDomain(message.domain);
+          if (!parsed.valid) {
+            sendResponse({ ok: false, error: parsed.error });
+            break;
+          }
+          const current = await loadSettings();
+          if (current.customSites.includes(parsed.domain)) {
+            sendResponse({ ok: false, error: `${parsed.domain} is already in your list.` });
+            break;
+          }
+          if (current.customSites.length >= MAX_CUSTOM_SITES) {
+            sendResponse({
+              ok: false,
+              error: `You can add up to ${MAX_CUSTOM_SITES} custom websites.`,
+            });
+            break;
+          }
+          const updated = {
+            ...current,
+            customSites: [...current.customSites, parsed.domain],
+          };
+          await saveSettings(updated);
+          const result = await reconcileState({ forceSweepIfActive: true });
+          sendResponse({ ok: true, ...result });
+          break;
+        }
+
+        case MESSAGE_TYPES.REMOVE_CUSTOM_SITE: {
+          const target = typeof message.domain === 'string' ? message.domain.trim().toLowerCase() : '';
+          const current = await loadSettings();
+          const updated = {
+            ...current,
+            customSites: current.customSites.filter((d) => d !== target),
+          };
+          await saveSettings(updated);
+          const result = await reconcileState({ sweepTabsOnActivation: false });
           sendResponse({ ok: true, ...result });
           break;
         }
@@ -387,9 +489,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             break;
           }
 
+          const pauseMs = (current.pauseDurationMinutes || 10) * 60 * 1000;
           const updated = {
             ...current,
-            pauseUntil: nowMs + PAUSE_DURATION_MS,
+            pauseUntil: nowMs + pauseMs,
           };
           await saveSettings(updated);
 
@@ -397,7 +500,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           const progress = await loadProgress(nowMs);
           if (progress.activeSession) {
             progress.activeSession.pausedMs =
-              (progress.activeSession.pausedMs || 0) + PAUSE_DURATION_MS;
+              (progress.activeSession.pausedMs || 0) + pauseMs;
             await saveProgress(progress);
           }
 
@@ -409,10 +512,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         case MESSAGE_TYPES.CANCEL_PAUSE: {
           const nowMs = Date.now();
           const current = await loadSettings();
+          const pauseMs = (current.pauseDurationMinutes || 10) * 60 * 1000;
 
           // Refund unused pause time back to active session's net protected time
           if (typeof current.pauseUntil === 'number' && current.pauseUntil > nowMs) {
-            const unusedMs = Math.min(PAUSE_DURATION_MS, current.pauseUntil - nowMs);
+            const unusedMs = Math.min(pauseMs, current.pauseUntil - nowMs);
             const progress = await loadProgress(nowMs);
             if (progress.activeSession) {
               progress.activeSession.pausedMs = Math.max(

@@ -431,6 +431,51 @@ summary:focus-visible {
   color: var(--sage);
 }
 
+.custom-sites-list {
+  border-top: 1px solid var(--border-hairline);
+  margin-top: 6px;
+  padding-top: 2px;
+}
+
+.site-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.remove-site-btn {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.remove-site-btn:hover {
+  background-color: var(--terracotta-soft);
+  color: var(--terracotta);
+}
+
+.custom-site-form {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.add-site-btn {
+  padding: 6px 12px;
+  flex-shrink: 0;
+}
+
 /* Collapsible Drawer Cards (Schedule & Personalise) */
 .drawer-card {
   padding: 0;

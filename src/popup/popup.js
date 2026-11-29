@@ -19,6 +19,7 @@ import {
   formatClockTime,
   formatCountdown,
   normaliseSettings,
+  parseCustomDomain,
   validateSchedule,
 } from '../shared/schedule.js';
 
@@ -44,11 +45,16 @@ const els = {
   progressStrip: document.getElementById('progress-strip'),
   progressStripText: document.getElementById('progress-strip-text'),
   sitesList: document.getElementById('sites-list'),
+  customSitesList: document.getElementById('custom-sites-list'),
+  customSiteForm: document.getElementById('custom-site-form'),
+  customSiteInput: document.getElementById('custom-site-input'),
+  customSiteFeedback: document.getElementById('custom-site-feedback'),
   sitesSummary: document.getElementById('sites-summary'),
   scheduleSummaryText: document.getElementById('schedule-summary-text'),
   scheduleForm: document.getElementById('schedule-form'),
   startTime: document.getElementById('start-time'),
   endTime: document.getElementById('end-time'),
+  pauseDuration: document.getElementById('pause-duration'),
   daysGrid: document.getElementById('days-grid'),
   scheduleFeedback: document.getElementById('schedule-feedback'),
   personaliseSummaryText: document.getElementById('personalise-summary-text'),
@@ -74,6 +80,8 @@ const els = {
   confirmDialog: document.getElementById('confirm-disable-dialog'),
   confirmTitle: document.getElementById('confirm-title'),
   confirmBody: document.getElementById('confirm-body'),
+  confirmHint: document.getElementById('confirm-hint'),
+  confirmPauseBtn: document.getElementById('confirm-pause-btn'),
 };
 
 let currentSettings = null;
@@ -147,6 +155,7 @@ function formatScheduleSummary(settings) {
 function syncFormsFromSettings(settings) {
   els.startTime.value = settings.startTime;
   els.endTime.value = settings.endTime;
+  els.pauseDuration.value = String(settings.pauseDurationMinutes || 10);
   selectedDays = new Set(settings.activeDays);
 
   for (const btn of els.daysGrid.querySelectorAll('.day-btn')) {
@@ -154,6 +163,11 @@ function syncFormsFromSettings(settings) {
     btn.setAttribute('aria-pressed', String(selectedDays.has(dayId)));
   }
   els.scheduleSummaryText.textContent = formatScheduleSummary(settings);
+
+  const pauseMins = settings.pauseDurationMinutes || 10;
+  els.pauseBtn.textContent = `Pause for ${pauseMins} min`;
+  els.confirmHint.textContent = `Need a quick check instead? A ${pauseMins}-minute pause restores protection automatically.`;
+  els.confirmPauseBtn.textContent = `Pause for ${pauseMins} min Instead`;
 
   // Personalisation fields
   els.prefName.value = settings.userName;
@@ -270,6 +284,9 @@ function renderLiveState() {
   let siteState = 'open';
   let siteLabel = 'Open';
 
+  const totalSites = 3 + (currentSettings.customSites?.length || 0);
+  const pauseMins = currentSettings.pauseDurationMinutes || 10;
+
   if (state.mode === MODES.ACTIVE) {
     els.statusPill.textContent = 'Focus Active';
     els.timerCaption.textContent = `Remaining until ${formatClockTime(state.sessionEndMs)}`;
@@ -278,11 +295,11 @@ function renderLiveState() {
     els.pauseRow.hidden = false;
     els.pauseBtn.hidden = false;
     els.resumeBtn.hidden = true;
-    els.sitesSummary.textContent = '3 blocked';
+    els.sitesSummary.textContent = `${totalSites} blocked`;
     siteState = 'blocked';
     siteLabel = 'Blocked';
   } else if (state.mode === MODES.PAUSED) {
-    els.statusPill.textContent = 'Paused (10 min)';
+    els.statusPill.textContent = `Paused (${pauseMins} min)`;
     els.timerCaption.textContent = 'Temporary pause remaining';
     els.countdownValue.textContent = formatCountdown(state.pauseRemainingMs, {
       compactUnderHour: true,
@@ -305,7 +322,7 @@ function renderLiveState() {
     els.heroSubtext.textContent = 'All restricted sites are accessible';
     els.progressPercent.textContent = 'Idle';
     els.pauseRow.hidden = true;
-    els.sitesSummary.textContent = '3 open';
+    els.sitesSummary.textContent = `${totalSites} open`;
     siteState = 'open';
     siteLabel = 'Open';
   } else {
@@ -325,6 +342,8 @@ function renderLiveState() {
     badge.textContent = siteLabel;
   }
 
+  renderCustomSitesList(siteState, siteLabel);
+
   renderProgressStrip();
 
   if (
@@ -332,6 +351,64 @@ function renderLiveState() {
     (state.mode === MODES.PAUSED && state.pauseRemainingMs === 0)
   ) {
     void syncFromServiceWorker();
+  }
+}
+
+function renderCustomSitesList(siteState, siteLabel) {
+  const customSites = currentSettings?.customSites || [];
+  els.customSitesList.hidden = customSites.length === 0;
+  els.customSitesList.textContent = '';
+
+  for (const domain of customSites) {
+    const li = document.createElement('li');
+    li.className = 'site-row';
+
+    const info = document.createElement('div');
+    info.className = 'site-info';
+    const name = document.createElement('span');
+    name.className = 'site-name';
+    name.textContent = domain;
+    const sub = document.createElement('span');
+    sub.className = 'site-domains';
+    sub.textContent = 'Custom website';
+    info.append(name, sub);
+
+    const actions = document.createElement('div');
+    actions.className = 'site-row-actions';
+    const badge = document.createElement('span');
+    badge.className = 'site-badge';
+    badge.dataset.state = siteState;
+    badge.textContent = siteLabel;
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'remove-site-btn';
+    removeBtn.title = `Remove ${domain}`;
+    removeBtn.setAttribute('aria-label', `Remove ${domain}`);
+    removeBtn.textContent = '×';
+    removeBtn.addEventListener('click', async () => {
+      try {
+        await sendAction({ type: MESSAGE_TYPES.REMOVE_CUSTOM_SITE, domain });
+        await chrome.permissions.remove({ origins: [`*://*.${domain}/*`] }).catch(() => {});
+        showCustomSiteFeedback(`Removed ${domain}.`, 'success');
+      } catch (err) {
+        showCustomSiteFeedback(err.message || 'Could not remove website.', 'error');
+      }
+    });
+
+    actions.append(badge, removeBtn);
+    li.append(info, actions);
+    els.customSitesList.appendChild(li);
+  }
+}
+
+function showCustomSiteFeedback(message, tone = '') {
+  els.customSiteFeedback.hidden = !message;
+  setFeedback(els.customSiteFeedback, message, tone, 'personalise');
+  if (tone === 'success') {
+    setTimeout(() => {
+      els.customSiteFeedback.hidden = true;
+    }, 2400);
   }
 }
 
@@ -448,11 +525,43 @@ function wireEvents() {
         startTime,
         endTime,
         activeDays: validation.cleanDays,
+        pauseDurationMinutes: Number(els.pauseDuration.value) || 10,
       });
       setFeedback(els.scheduleFeedback, 'Schedule saved.', 'success', 'schedule');
     } catch (err) {
       setFeedback(els.scheduleFeedback, err.message || 'Could not save schedule.', 'error', 'schedule');
     }
+  });
+
+  // Add custom website: request optional host permission synchronously in user gesture first
+  els.customSiteForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const parsed = parseCustomDomain(els.customSiteInput.value);
+    if (!parsed.valid) {
+      showCustomSiteFeedback(parsed.error, 'error');
+      return;
+    }
+
+    const originPattern = `*://*.${parsed.domain}/*`;
+    const permPromise = chrome.permissions.request({ origins: [originPattern] });
+
+    (async () => {
+      try {
+        const granted = await permPromise;
+        if (!granted) {
+          showCustomSiteFeedback('Site permission is required to redirect that domain.', 'error');
+          return;
+        }
+        await sendAction({
+          type: MESSAGE_TYPES.ADD_CUSTOM_SITE,
+          domain: parsed.domain,
+        });
+        els.customSiteInput.value = '';
+        showCustomSiteFeedback(`Added ${parsed.domain}.`, 'success');
+      } catch (err) {
+        showCustomSiteFeedback(err.message || 'Could not add website.', 'error');
+      }
+    })();
   });
 
   els.personaliseForm.addEventListener('submit', async (event) => {

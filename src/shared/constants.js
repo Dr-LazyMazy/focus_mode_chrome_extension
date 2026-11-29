@@ -9,7 +9,10 @@ export const CUSTOM_VISUALS_STORAGE_KEY = 'focusModeCustomVisuals';
 export const THEME_LOCAL_MIRROR_KEY = 'focus-mode-theme';
 export const RULESET_ID = 'focus_block_ruleset';
 
-export const PAUSE_DURATION_MS = 10 * 60 * 1000; // 10 minutes
+export const PAUSE_DURATION_MS = 10 * 60 * 1000; // Default 10 minutes
+export const VALID_PAUSE_MINUTES = Object.freeze([5, 10, 15, 20, 30]);
+export const CUSTOM_RULE_ID_BASE = 1000;
+export const MAX_CUSTOM_SITES = 15;
 
 export const ALARMS = Object.freeze({
   FOCUS_TRANSITION: 'focus_transition',
@@ -21,6 +24,8 @@ export const MESSAGE_TYPES = Object.freeze({
   SET_MASTER_ENABLED: 'SET_MASTER_ENABLED',
   UPDATE_SCHEDULE: 'UPDATE_SCHEDULE',
   UPDATE_PERSONALISATION: 'UPDATE_PERSONALISATION',
+  ADD_CUSTOM_SITE: 'ADD_CUSTOM_SITE',
+  REMOVE_CUSTOM_SITE: 'REMOVE_CUSTOM_SITE',
   RECORD_BLOCKED_VISIT: 'RECORD_BLOCKED_VISIT',
   START_PAUSE: 'START_PAUSE',
   CANCEL_PAUSE: 'CANCEL_PAUSE',
@@ -61,6 +66,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   startTime: '07:00',
   endTime: '20:00',
   activeDays: [1, 2, 3, 4, 5, 6, 0],
+  pauseDurationMinutes: 10,
   pauseUntil: null,
   theme: 'system',
   userName: 'Abod',
@@ -69,6 +75,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   reminderFrequency: 'adaptive',
   sceneMode: 'auto',
   customLabel: '',
+  customSites: [],
   showProgress: true,
 });
 

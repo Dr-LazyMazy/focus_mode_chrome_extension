@@ -22,10 +22,23 @@ import {
   formatClockTime,
   formatCountdown,
   normaliseSettings,
+  parseCustomDomain,
 } from '../shared/schedule.js';
 
 const siteId = document.body.dataset.site || 'youtube';
-const site = SITE_BY_ID[siteId] || SITE_BY_ID.youtube;
+let site = SITE_BY_ID[siteId] || SITE_BY_ID.youtube;
+
+if (siteId === 'custom') {
+  const params = new URLSearchParams(window.location.search);
+  const parsed = parseCustomDomain(params.get('domain') || '');
+  const domain = parsed.valid ? parsed.domain : 'website';
+  site = {
+    id: 'custom',
+    name: domain,
+    homeUrl: parsed.valid ? `https://${domain}/` : 'about:blank',
+  };
+  document.title = `Focus Mode — ${domain}`;
+}
 
 const CAMPUS_THEMES = Object.freeze({
   stanford: {

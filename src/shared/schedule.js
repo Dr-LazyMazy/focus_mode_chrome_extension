@@ -6,15 +6,65 @@
 import {
   DEFAULT_PRIORITIES,
   DEFAULT_SETTINGS,
+  MAX_CUSTOM_SITES,
   MODES,
   PAUSE_DURATION_MS,
   VALID_FREQUENCIES,
+  VALID_PAUSE_MINUTES,
   VALID_SCENE_MODES,
   VALID_THEMES,
   VALID_TONES,
 } from './constants.js';
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const DOMAIN_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
+const BUILTIN_DOMAINS = new Set([
+  'youtube.com',
+  'youtu.be',
+  'youtube-nocookie.com',
+  'linkedin.com',
+  'lnkd.in',
+  'amazon.com.tr',
+]);
+
+/**
+ * Normalise and validate a user-entered domain (e.g. "https://www.reddit.com/r/ml" -> "reddit.com").
+ * Returns { valid: true, domain } or { valid: false, error }.
+ */
+export function parseCustomDomain(input) {
+  if (typeof input !== 'string' || !input.trim()) {
+    return { valid: false, error: 'Enter a website domain (e.g. reddit.com).' };
+  }
+  let cleaned = input.trim().toLowerCase();
+  cleaned = cleaned.replace(/^https?:\/\//, '');
+  cleaned = cleaned.split(/[/?#]/)[0];
+  cleaned = cleaned.replace(/:\d+$/, '');
+  cleaned = cleaned.replace(/^www\./, '');
+  cleaned = cleaned.replace(/\.$/, '');
+
+  if (!DOMAIN_PATTERN.test(cleaned)) {
+    return { valid: false, error: 'Enter a valid domain such as reddit.com or x.com.' };
+  }
+  if (BUILTIN_DOMAINS.has(cleaned)) {
+    return { valid: false, error: `${cleaned} is already protected by default.` };
+  }
+  return { valid: true, domain: cleaned };
+}
+
+export function sanitiseCustomSites(rawSites) {
+  if (!Array.isArray(rawSites)) return [];
+  const seen = new Set();
+  const clean = [];
+  for (const item of rawSites) {
+    const parsed = parseCustomDomain(item);
+    if (parsed.valid && !seen.has(parsed.domain)) {
+      seen.add(parsed.domain);
+      clean.push(parsed.domain);
+      if (clean.length >= MAX_CUSTOM_SITES) break;
+    }
+  }
+  return clean;
+}
 
 /**
  * Parse a 24-hour "HH:MM" string into hours, minutes, and total minutes from midnight.
@@ -117,6 +167,12 @@ export function normaliseSettings(raw) {
   const customLabel =
     typeof source.customLabel === 'string' ? source.customLabel.trim().slice(0, 40) : '';
 
+  const pauseDurationMinutes = VALID_PAUSE_MINUTES.includes(source.pauseDurationMinutes)
+    ? source.pauseDurationMinutes
+    : DEFAULT_SETTINGS.pauseDurationMinutes;
+
+  const customSites = sanitiseCustomSites(source.customSites);
+
   const showProgress =
     typeof source.showProgress === 'boolean'
       ? source.showProgress
@@ -130,6 +186,7 @@ export function normaliseSettings(raw) {
     startTime: timesValid ? source.startTime.trim() : DEFAULT_SETTINGS.startTime,
     endTime: timesValid ? source.endTime.trim() : DEFAULT_SETTINGS.endTime,
     activeDays,
+    pauseDurationMinutes,
     pauseUntil,
     theme,
     userName,
@@ -138,6 +195,7 @@ export function normaliseSettings(raw) {
     reminderFrequency,
     sceneMode,
     customLabel,
+    customSites,
     showProgress,
   };
 }
@@ -265,9 +323,10 @@ export function evaluateFocusState(rawSettings, nowMs = Date.now()) {
     if (hasActivePause) {
       const effectivePauseEndMs = Math.min(settings.pauseUntil, activeWindow.endMs);
       const pauseRemainingMs = Math.max(0, effectivePauseEndMs - nowMs);
+      const configuredPauseMs = (settings.pauseDurationMinutes || 10) * 60 * 1000;
       const pauseProgress = Math.min(
         1,
-        Math.max(0, 1 - pauseRemainingMs / PAUSE_DURATION_MS)
+        Math.max(0, 1 - pauseRemainingMs / Math.max(1, configuredPauseMs))
       );
 
       return {

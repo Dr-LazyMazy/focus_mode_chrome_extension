@@ -34,6 +34,10 @@
     "*://*.lnkd.in/*",
     "*://*.amazon.com.tr/*"
   ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
   "declarative_net_request": {
     "rule_resources": [
       {
@@ -48,7 +52,8 @@
       "resources": [
         "src/blocked/youtube.html",
         "src/blocked/linkedin.html",
-        "src/blocked/amazon.html"
+        "src/blocked/amazon.html",
+        "src/blocked/custom.html"
       ],
       "matches": [
         "http://*/*",

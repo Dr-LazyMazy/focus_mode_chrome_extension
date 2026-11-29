@@ -1,0 +1,21 @@
+# Focus Mode — Chrome Manifest V3 Website Blocker
+
+> Lightweight, zero-dependency, privacy-first Google Chrome Manifest V3 extension built in vanilla JavaScript, HTML5, and CSS3. Uses native `declarativeNetRequest` (static + optional dynamic rules), stateless event-driven service worker (~30s dormancy), one-shot `chrome.alarms`, and customisable full-screen blocked pages.
+
+## Key Characteristics
+- Architecture: Chrome Manifest V3, stateless ES module service worker, zero frameworks, zero external network requests.
+- Blocking: Native `declarativeNetRequestWithHostAccess` (`main_frame` redirects) for YouTube, LinkedIn, Amazon Türkiye, plus up to 15 user-added custom domains via `optional_host_permissions` + dynamic DNR rules.
+- Scheduling: Local-timezone daytime and overnight focus schedules, configurable temporary pause duration (5–30 min), browser restart and sleep/wake recovery.
+- Customisation: Preferred name, custom focus priorities, reminder tone/escalation, built-in Harvard/Stanford campus-inspired scenes or local user-uploaded background, emblem, and institution/company label.
+- Privacy: No `"tabs"` permission, no `"<all_urls>"`, no `content_scripts`, no telemetry or browsing history tracking.
+
+## Important Files
+- [README.md](README.md): User overview, screenshots, architecture diagrams, installation, and verified Chrome 158 performance metrics.
+- [AGENTS.md](AGENTS.md): Architecture invariants, file responsibilities, and verification commands for coding agents.
+- [manifest.json](manifest.json): Manifest V3 permissions, static ruleset, optional host permissions, and web-accessible blocked pages.
+- [rules/block_rules.json](rules/block_rules.json): Default static DNR `main_frame` redirect rules.
+- [src/background/service-worker.js](src/background/service-worker.js): Event-driven state reconciliation, DNR toggles, alarms, and one-shot existing-tab sweeps.
+- [src/shared/schedule.js](src/shared/schedule.js): Pure schedule window evaluation and custom domain validation.
+- [src/shared/companion.js](src/shared/companion.js): Contextual reminder selector with gentle 3-tier escalation and anti-repetition.
+- [src/shared/progress.js](src/shared/progress.js): Local protected-focus session tracking, streaks, and milestones.
+- [tests/extension.test.mjs](tests/extension.test.mjs): Automated Node.js unit tests runnable via `node --test`.

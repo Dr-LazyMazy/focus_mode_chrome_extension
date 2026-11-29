@@ -92,6 +92,14 @@
           <span class="site-badge" data-state="open">Open</span>
         </li>
       </ul>
+
+      <ul id="custom-sites-list" class="sites-list custom-sites-list" hidden></ul>
+
+      <form id="custom-site-form" class="custom-site-form" novalidate>
+        <input id="custom-site-input" class="text-input" type="text" placeholder="Add website (e.g. reddit.com)" aria-label="Add custom website domain">
+        <button type="submit" class="btn btn-secondary add-site-btn">Add</button>
+      </form>
+      <p id="custom-site-feedback" class="form-feedback" role="status" aria-live="polite" hidden></p>
     </section>
 
     <!-- Collapsible schedule settings -->
@@ -117,6 +125,17 @@
           <legend class="field-label">Active Days</legend>
           <div id="days-grid" class="days-grid"></div>
         </fieldset>
+
+        <label class="field">
+          <span class="field-label">Temporary Pause Duration</span>
+          <select id="pause-duration" class="text-input">
+            <option value="5">5 minutes</option>
+            <option value="10" selected>10 minutes</option>
+            <option value="15">15 minutes</option>
+            <option value="20">20 minutes</option>
+            <option value="30">30 minutes</option>
+          </select>
+        </label>
 
         <p id="schedule-feedback" class="form-feedback" role="status" aria-live="polite"></p>
 
@@ -227,14 +246,14 @@
       You are currently inside your scheduled focus session. Remember your priorities:
       <strong>VLM · GRE · Road to Stanford</strong>.
     </p>
-    <p class="dialog-hint">
+    <p id="confirm-hint" class="dialog-hint">
       Need a quick check instead? A 10-minute pause restores protection automatically.
     </p>
     <form method="dialog" class="dialog-actions">
       <button type="submit" value="cancel" class="btn btn-primary btn-full" autofocus>
         Keep Focusing
       </button>
-      <button type="submit" value="pause" class="btn btn-secondary btn-full">
+      <button id="confirm-pause-btn" type="submit" value="pause" class="btn btn-secondary btn-full">
         Pause for 10 min Instead
       </button>
       <button type="submit" value="disable" class="btn btn-danger-ghost btn-full">
